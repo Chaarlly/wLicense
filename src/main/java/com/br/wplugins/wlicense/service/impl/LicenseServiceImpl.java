@@ -30,7 +30,7 @@ public class LicenseServiceImpl implements LicenseService {
     @Override
     public LicenseValidationResponse validateLicense(String licenseKey, String ip, Integer port) {
         Optional<License> licenseOpt = licenseRepository.findAll().stream()
-                .filter(l -> l.getLicenseKey().equals(licenseKey)) // sem hash
+                .filter(l -> l.getLicenseKey().equals(licenseKey))
                 .findFirst();
 
         if (licenseOpt.isEmpty()) {
@@ -83,7 +83,7 @@ public class LicenseServiceImpl implements LicenseService {
         Plugin plugin = pluginRepository.findById(pluginId)
                 .orElseThrow(() -> new RuntimeException("Plugin não encontrado"));
 
-        String licenseKey = UUID.randomUUID().toString(); // texto puro, sem hash
+        String licenseKey = UUID.randomUUID().toString(); // texto puro
 
         License license = License.builder()
                 .user(user)

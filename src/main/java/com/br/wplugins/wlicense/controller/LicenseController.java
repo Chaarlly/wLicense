@@ -2,6 +2,7 @@ package com.br.wplugins.wlicense.controller;
 
 import com.br.wplugins.wlicense.dto.request.LicenseActivationRequestDTO;
 import com.br.wplugins.wlicense.dto.request.LicenseRequestDTO;
+import com.br.wplugins.wlicense.dto.request.LicenseValidationRequest;
 import com.br.wplugins.wlicense.dto.response.LicenseValidationResponse;
 import com.br.wplugins.wlicense.entity.License;
 import com.br.wplugins.wlicense.entity.LicenseActivation;
@@ -19,12 +20,11 @@ public class LicenseController {
 
     private final LicenseService licenseService;
 
-    // Criar licença via JSON no body
     @PostMapping
     public ResponseEntity<License> createLicense(@RequestBody LicenseRequestDTO dto) {
-        return ResponseEntity.ok(licenseService.createLicense(
-                dto.getUserId(), dto.getPluginId(), dto.getMaxServers(), dto.getStatus()
-        ));
+        return ResponseEntity.ok(
+                licenseService.createLicense(dto.getUserId(), dto.getPluginId(), dto.getMaxServers(), dto.getStatus())
+        );
     }
 
     @PostMapping("/{licenseId}/activate")
@@ -36,14 +36,13 @@ public class LicenseController {
         );
     }
 
+    // Agora recebe o body JSON, não mais query params
     @PostMapping("/validate")
     public ResponseEntity<LicenseValidationResponse> validateLicense(
-            @RequestBody License licenseRequest) {
-        return ResponseEntity.ok(licenseService.validateLicense(
-                licenseRequest.getLicenseKey(),
-                licenseRequest.getIp(),
-                licenseRequest.getPort()
-        ));
+            @RequestBody LicenseValidationRequest request) {
+        return ResponseEntity.ok(
+                licenseService.validateLicense(request.getLicenseKey(), request.getIp(), request.getPort())
+        );
     }
 
     @GetMapping
