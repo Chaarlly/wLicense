@@ -29,6 +29,7 @@ public class LicenseServiceImpl implements LicenseService {
 
     @Override
     public LicenseValidationResponse validateLicense(String licenseKey, String ip, Integer port) {
+        // 1️⃣ Busca a licença pelo código
         Optional<License> licenseOpt = licenseRepository.findAll().stream()
                 .filter(l -> l.getLicenseKey().equals(licenseKey))
                 .findFirst();
@@ -39,37 +40,39 @@ public class LicenseServiceImpl implements LicenseService {
 
         License license = licenseOpt.get();
 
+        // 2️⃣ Verifica se a licença está ativa
         if (!"ACTIVE".equals(license.getStatus())) {
             return new LicenseValidationResponse(false, "Licenca invalida", 0);
         }
 
+        // 3️⃣ Pega todas as ativações da licença
         List<LicenseActivation> activations = activationRepository.findByLicense(license);
 
-        // Conta todas as ativações ativas
+        // 4️⃣ Conta quantos servidores estão ativos
         long activeCount = activations.stream()
                 .filter(a -> "ACTIVE".equals(a.getStatus()))
                 .count();
 
-        // Verifica se existe ativação ativa para este IP
+        // 5️⃣ Verifica se existe ativação para este IP + porta
         Optional<LicenseActivation> existing = activations.stream()
-                .filter(a -> a.getIp().equals(ip) && "ACTIVE".equals(a.getStatus()))
+                .filter(a -> a.getIp().equals(ip)
+                        && a.getPort().equals(port)
+                        && "ACTIVE".equals(a.getStatus()))
                 .findFirst();
 
         if (existing.isPresent()) {
-            // Atualiza a ultima validacao
+            // ✅ IP+porta já autorizado: atualiza última validação
             LicenseActivation activation = existing.get();
             activation.setLastValidation(LocalDateTime.now());
             activationRepository.save(activation);
+
             int remaining = license.getMaxServers() - (int) activeCount;
             return new LicenseValidationResponse(true, "Licenca validada", remaining);
         } else {
-            // Se nao existe ativacao para este IP, mas maxServers ja foi atingido
-            if (activeCount >= license.getMaxServers()) {
-                return new LicenseValidationResponse(false, "Licenca ja em uso no maximo de servidores", 0);
-            } else {
-                // IP nao autorizado manualmente
-                return new LicenseValidationResponse(false, "IP do servidor nao autorizado", license.getMaxServers() - (int) activeCount);
-            }
+            // ❌ IP+porta não autorizado: retorna erro sem criar nova ativação
+            return new LicenseValidationResponse(false,
+                    "IP ou porta do servidor não autorizado",
+                    license.getMaxServers() - (int) activeCount);
         }
     }
 
@@ -108,7 +111,9 @@ public class LicenseServiceImpl implements LicenseService {
                 .orElseThrow(() -> new RuntimeException("Licença não encontrada"));
 
         Optional<LicenseActivation> existing = activationRepository.findByLicense(license).stream()
-                .filter(a -> a.getIp().equals(ip) && "ACTIVE".equals(a.getStatus()))
+                .filter(a -> a.getIp().equals(ip)
+                        && a.getPort().equals(port)
+                        && "ACTIVE".equals(a.getStatus()))
                 .findFirst();
 
         if (existing.isPresent()) {
@@ -117,13 +122,23 @@ public class LicenseServiceImpl implements LicenseService {
             return activationRepository.save(activation);
         }
 
-        throw new RuntimeException("IP do servidor não autorizado para ativação");
+        throw new RuntimeException("IP ou porta do servidor não autorizado para ativação");
     }
 
     @Override
     public LicenseActivation authorizeIp(Long licenseId, String ip, Integer port) {
         License license = licenseRepository.findById(licenseId)
                 .orElseThrow(() -> new RuntimeException("Licença não encontrada"));
+
+        // ❗ Apenas crie a ativação se não ultrapassar o limite de maxServers
+        List<LicenseActivation> activations = activationRepository.findByLicense(license);
+        long activeCount = activations.stream()
+                .filter(a -> "ACTIVE".equals(a.getStatus()))
+                .count();
+
+        if (activeCount >= license.getMaxServers()) {
+            throw new RuntimeException("Limite de servidores atingido, não é possível autorizar novo IP");
+        }
 
         LicenseActivation activation = LicenseActivation.builder()
                 .license(license)
