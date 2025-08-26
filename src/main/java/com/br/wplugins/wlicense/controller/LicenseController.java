@@ -36,7 +36,15 @@ public class LicenseController {
         );
     }
 
-    // Agora recebe o body JSON, não mais query params
+    @PostMapping("/{licenseId}/authorize-ip")
+    public ResponseEntity<LicenseActivation> authorizeIp(
+            @PathVariable Long licenseId,
+            @RequestBody LicenseActivationRequestDTO dto) {
+        return ResponseEntity.ok(
+                licenseService.authorizeIp(licenseId, dto.getIp(), dto.getPort())
+        );
+    }
+
     @PostMapping("/validate")
     public ResponseEntity<LicenseValidationResponse> validateLicense(
             @RequestBody LicenseValidationRequest request) {

@@ -19,4 +19,6 @@ public interface LicenseService {
     List<License> findAll();
 
     License findById(Long id);
+
+    LicenseActivation authorizeIp(Long licenseId, String ip, Integer port);
 }
